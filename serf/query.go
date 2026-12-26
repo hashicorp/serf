@@ -242,8 +242,10 @@ func (s *Serf) shouldProcessQuery(filters [][]byte) bool {
 			}
 
 			// Check if we match this regex
-			tags := s.config.Tags
-			matched, err := regexp.MatchString(filt.Expr, tags[filt.Tag])
+			s.tagsLock.RLock()
+			tag := s.config.Tags[filt.Tag]
+			s.tagsLock.RUnlock()
+			matched, err := regexp.MatchString(filt.Expr, tag)
 			if err != nil {
 				s.logger.Printf("[WARN] serf: failed to compile filter regex (%s): %v", filt.Expr, err)
 				return false
