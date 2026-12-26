@@ -3071,3 +3071,39 @@ func TestSerf_perNodeReconnectTimeout(t *testing.T) {
 		t.Fatalf("The reconnect override was not used")
 	}
 }
+
+// TestSerf_SetTagsConcurrent exercises tag reads while SetTags swaps the map.
+// Run with -race to catch the unsynchronized map read.
+func TestSerf_SetTagsConcurrent(t *testing.T) {
+	ip, returnFn := testutil.TakeIP()
+	defer returnFn()
+	c := testConfig(t, ip)
+	s, err := Create(c)
+	if err != nil {
+		t.Fatalf("err: %v", err)
+	}
+	defer s.Shutdown()
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				s.tagsLock.RLock()
+				_ = s.config.Tags["role"]
+				s.tagsLock.RUnlock()
+			}
+		}
+	}()
+	for i := 0; i < 50; i++ {
+		if err := s.SetTags(map[string]string{"role": strconv.Itoa(i)}); err != nil {
+			t.Fatalf("err: %v", err)
+		}
+	}
+	close(stop)
+	wg.Wait()
+}

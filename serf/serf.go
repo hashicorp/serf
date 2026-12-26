@@ -67,6 +67,7 @@ type Serf struct {
 
 	broadcasts    *memberlist.TransmitLimitedQueue
 	config        *Config
+	tagsLock      sync.RWMutex
 	failedMembers []*memberState
 	leftMembers   []*memberState
 	memberlist    *memberlist.Memberlist
@@ -621,8 +622,10 @@ func (s *Serf) SetTags(tags map[string]string) error {
 			memberlist.MetaMaxSize)
 	}
 
-	// Update the config
+	// Update the config under the tag lock so readers see one complete map.
+	s.tagsLock.Lock()
 	s.config.Tags = tags
+	s.tagsLock.Unlock()
 
 	// Trigger a memberlist update
 	return s.memberlist.UpdateNode(s.config.BroadcastTimeout)
